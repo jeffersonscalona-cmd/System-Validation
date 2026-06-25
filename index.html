@@ -1,0 +1,803 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistema de Teste - Match Day (v14.4 - Controle de Duplicidade e Exclusão)</title>
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    <style>
+        body { font-family: 'Segoe UI', sans-serif; background-color: #f4f4f9; margin: 0; padding: 0; display: flex; }
+        
+        /* TELA DE LOGIN OVERLAY */
+        #loginOverlay { position: fixed; top:0; left:0; width:100vw; height:100vh; background: #2c3e50; z-index: 9999; display: flex; align-items: center; justify-content: center; }
+        .login-box { background: white; padding: 30px; border-radius: 8px; box-shadow: 0 4px 15px rgba(0,0,0,0.3); width: 100%; max-width: 360px; text-align: center; }
+        .login-box h2 { margin-top: 0; color: #2c3e50; }
+        .login-box input { width: 100%; padding: 10px; margin: 10px 0; border: 1px solid #ccc; border-radius: 4px; box-sizing: border-box; }
+        .btn-login { width: 100%; padding: 12px; background: #007bff; color: white; border: none; border-radius: 4px; font-weight: bold; cursor: pointer; }
+        .btn-login:hover { background: #0056b3; }
+
+        /* SIDEBAR */
+        .sidebar { width: 260px; background-color: #2c3e50; color: #ecf0f1; height: 100vh; position: fixed; left: 0; top: 0; overflow-y: auto; display: flex; flex-direction: column; box-shadow: 2px 0 5px rgba(0,0,0,0.2); z-index: 1000; }
+        .sidebar-header { padding: 20px; background: #1a252f; text-align: center; }
+        .sidebar-header h3 { margin: 0; color: #fff; font-size: 18px; }
+        .user-badge { background: #34495e; padding: 10px; font-size: 12px; border-bottom: 1px solid #1a252f; text-align: center; color: #4cd137; }
+        .sidebar-menu { list-style: none; padding: 0; margin: 0; flex: 1; }
+        .sidebar-item { padding: 15px 20px; border-bottom: 1px solid #34495e; transition: 0.2s; font-size: 14px; display: flex; align-items: center; justify-content: space-between; }
+        .sidebar-item:hover { background-color: #34495e; }
+        .sidebar-actions { padding: 15px; border-top: 1px solid #34495e; display: flex; flex-direction: column; gap: 8px; }
+        .btn-side { width: 100%; padding: 10px; border: none; border-radius: 4px; color: white; font-weight: bold; cursor: pointer; }
+        .btn-save { background-color: #27ae60; } .btn-new { background-color: #2980b9; }
+        .btn-duplicate { background-color: #f39c12; }
+        .btn-logout { background-color: #7f8c8d; font-size: 12px; }
+        .btn-hard-reset { background-color: #c0392b; font-size: 11px; margin-top: 5px; }
+
+        /* CONTENT */
+        .main-content { margin-left: 260px; padding: 20px; width: 100%; max-width: calc(100% - 260px); box-sizing: border-box; }
+        .container { max-width: 950px; margin: 0 auto; background: white; padding: 20px; border-radius: 8px; box-shadow: 0 2px 10px rgba(0,0,0,0.1); }
+        
+        /* HEADER & TABS */
+        .match-header { display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #eee; padding-bottom: 20px; margin-bottom: 20px; }
+        .team-box { text-align: center; width: 150px; }
+        .logo-placeholder { width: 100px; height: 100px; border: 2px dashed #ccc; border-radius: 50%; display: flex; align-items: center; justify-content: center; margin: 0 auto 10px auto; overflow: hidden; background: #fafafa; cursor: pointer; }
+        .logo-placeholder img { width: 100%; height: 100%; object-fit: contain; display: none; }
+        .main-title-input { font-size: 28px; font-weight: bold; color: #333; text-align: center; border: 1px dashed transparent; width: 100%; background: transparent; }
+        .date-input { font-size: 14px; color: #777; text-align: center; border: 1px solid transparent; background: transparent; width: 100%; cursor: pointer; }
+
+        .tabs-nav { display: flex; gap: 10px; margin-bottom: 25px; border-bottom: 2px solid #ddd; padding-bottom: 10px; overflow-x: auto; }
+        .tab-btn { padding: 10px 20px; border: none; border-radius: 4px; font-weight: bold; cursor: pointer; background: #7f8c8d; color: white; transition: 0.3s; white-space: nowrap; }
+        .tab-btn.active { background: #007bff; }
+
+        /* ELEMENTS & GRID */
+        .section { margin-bottom: 20px; padding: 15px; border: 1px solid #ddd; border-radius: 5px; background: #fff; }
+        .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; }
+        .form-group { display: flex; flex-direction: column; gap: 5px; }
+        .form-group label { font-weight: bold; font-size: 13px; color: #555; }
+        input[type="text"], input[type="number"], input[type="password"], input[type="date"], input[type="time"], select, textarea { padding: 8px; border: 1px solid #ccc; border-radius: 4px; box-sizing: border-box; font-family: inherit; }
+        button { cursor: pointer; padding: 8px 12px; border: none; border-radius: 4px; font-weight: bold; transition: 0.2s; }
+        
+        .btn-add { background-color: #28a745; color: white; }
+        .btn-del { background-color: #dc3545; color: white; margin-left: 5px; }
+        .btn-blue { background-color: #007bff; color: white; }
+        .btn-purple { background-color: #6f42c1; color: white; width: 100%; margin-top: 5px; }
+        .btn-finalize { background-color: #27ae60; color: white; width: 100%; margin-top: 10px; font-size: 18px; padding: 15px; }
+        .btn-finalize:hover { background-color: #219150; }
+        
+        /* CATRACAS E BOTÕES */
+        .gate-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; flex-wrap: wrap; gap: 10px; }
+        .gate-bulk-actions { display: flex; align-items: center; gap: 5px; background: #f8f9fa; padding: 5px 10px; border-radius: 4px; border: 1px solid #e2e8f0; }
+        .btn-trash { background: none; border: 1px solid #e74c3c; color: #e74c3c; padding: 2px 8px; font-size: 12px; border-radius: 4px; }
+        .btn-trash:hover { background: #e74c3c; color: white; }
+        
+        .turnstile-wrapper { display: inline-flex; align-items: center; background: #fff; padding: 3px; border-radius: 4px; margin: 3px; }
+        .btn-t-test { background: #fff; color: #333; border: 1px solid #ccc; padding: 6px 12px; font-size: 13px; border-radius: 4px; display: inline-flex; align-items: center; gap: 6px; box-shadow: 0 1px 2px rgba(0,0,0,0.05); }
+        .btn-t-test:hover { background: #f8f9fa; border-color: #aaa; }
+        .btn-t-del { background: none; border: none; color: #999; font-weight: bold; font-size: 12px; margin-left: 2px; padding: 0 5px; cursor: pointer; }
+        .btn-t-del:hover { color: red; }
+
+        /* STATUS */
+        .status-dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+        .dot-green { background-color: #28a745; box-shadow: 0 0 3px #28a745; }
+        .dot-yellow { background-color: #ffc107; box-shadow: 0 0 3px #ffc107; }
+        .dot-red { background-color: #dc3545; box-shadow: 0 0 3px #dc3545; }
+        .dot-grey { background-color: #d1d5db; }
+
+        table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+        th, td { border: 1px solid #ddd; padding: 8px; text-align: left; } th { background-color: #f2f2f2; }
+        .status-btn { opacity: 0.4; font-size: 12px; padding: 6px 10px; margin-right: 2px; } 
+        .status-btn.active { opacity: 1; transform: scale(1.05); font-weight: bold; box-shadow: 0 2px 4px rgba(0,0,0,0.15); }
+        .btn-ok { background-color: #28a745; color: white; } 
+        .btn-warn { background-color: #ffc107; color: black; } 
+        .btn-fail { background-color: #dc3545; color: white; }
+        .badge-alert { background-color: #dc3545; color: white; padding: 3px 6px; border-radius: 4px; font-size: 11px; font-weight: bold; }
+        .badge-normal { background-color: #28a745; color: white; padding: 3px 6px; border-radius: 4px; font-size: 11px; font-weight: bold; }
+
+        /* INFO & DASHBOARD */
+        .tech-info-box { background: #e3f2fd; border-left: 4px solid #2196f3; padding: 10px; margin: 10px 0; font-family: monospace; color: #333; font-size: 14px; }
+        .dashboard { background: #333; color: white; padding: 15px; border-radius: 8px; margin-top: 20px; display: flex; justify-content: space-around; }
+        .stat-number { font-size: 24px; font-weight: bold; }
+        #finalReportArea { display: none; margin-top: 30px; border-top: 3px solid #333; padding-top: 20px; }
+        .report-row-fail { background-color: #ffecec; color: #a00; font-weight: bold; }
+        .report-row-warn { background-color: #fffbeb; color: #b45309; font-weight: bold; }
+        .event-info-box { background: #f8f9fa; padding: 15px; border: 1px solid #ddd; margin-bottom: 20px; border-radius: 5px; }
+
+        /* PERMISSÕES */
+        .admin-only, .master-only { display: none; }
+
+        @media print {
+            body { background: white; }
+            .sidebar, .no-print, .btn-add, .btn-del, .btn-blue, .btn-purple, .btn-trash, .btn-t-del, input[type="file"], .tabs-nav, .status-btn { display: none !important; }
+            .turnstile-wrapper { border: none; background: none; }
+            .main-content { margin-left: 0 !important; max-width: 100% !important; padding: 0 !important; width: 100% !important; }
+            .container { box-shadow: none !important; border: none !important; margin: 0 !important; padding: 0 !important; max-width: 100% !important; }
+            #finalReportArea { display: block !important; }
+            input.synced-input, select { border: none; background: transparent; font-weight: bold; width: auto; appearance: none; -webkit-appearance: none; color: black; }
+        }
+    </style>
+</head>
+<body>
+
+<div id="loginOverlay">
+    <div class="login-box">
+        <h2>Match Day - Autenticação</h2>
+        <input type="text" id="loginUser" placeholder="Usuário">
+        <input type="password" id="loginPass" placeholder="Senha">
+        <button class="btn-login" onclick="handleLogin()">Entrar no Sistema</button>
+    </div>
+</div>
+
+<div class="sidebar no-print">
+    <div class="sidebar-header"><h3>📂 Histórico</h3></div>
+    <div class="user-badge" id="userBadge">Logado como: Desconhecido</div>
+    <ul class="sidebar-menu" id="historyList"></ul>
+    <div class="sidebar-actions">
+        <button class="btn-side btn-new admin-only" onclick="resetSystem()">+ Novo Jogo</button>
+        <button class="btn-side btn-duplicate admin-only" onclick="duplicateMatch()">🔄 Replicar Evento</button>
+        <button class="btn-side btn-save admin-only" onclick="saveCurrentMatchSidebar()">💾 Salvar Jogo no Histórico</button>
+        <button class="btn-side btn-logout" onclick="handleLogout()">🚪 Sair / Desconectar</button>
+        <button class="btn-side btn-hard-reset master-only" onclick="hardReset()">⚠️ Limpar Memória Geral</button>
+    </div>
+</div>
+
+<div class="main-content" id="mainSection">
+    <div class="container">
+        
+        <div class="tabs-nav no-print">
+            <button id="tabBtnValidation" class="tab-btn active" onclick="switchTab('validation')">🛠️ Validação de Catracas</button>
+            <button id="tabBtnInventory" class="tab-btn admin-only" onclick="switchTab('inventory')">📦 Estoque & Custos</button>
+            <button id="tabBtnLogs" class="tab-btn admin-only" onclick="switchTab('logs')">📜 Histórico de Logs</button>
+            <button id="tabBtnUsers" class="tab-btn master-only" onclick="switchTab('users')" style="background: #8e44ad;">👥 Controle de Usuários</button>
+        </div>
+
+        <div id="tabValidation">
+            <div class="match-header no-print">
+                <div class="team-box">
+                    <div class="logo-placeholder" onclick="document.getElementById('fileHome').click()">
+                        <span id="txtHome">📷 Logo</span> <img id="imgHome">
+                    </div>
+                    <input type="file" id="fileHome" style="display:none" accept="image/*" onchange="loadLogo(this, 'imgHome', 'txtHome')">
+                </div>
+                <div style="flex: 1; text-align: center; padding: 0 20px;">
+                    <input type="text" class="main-title-input" id="sysTitle" value="🛠️ Sistema de Validação">
+                    <input type="text" id="dateDisplay" class="date-input">
+                </div>
+                <div class="team-box">
+                    <div class="logo-placeholder" onclick="document.getElementById('fileAway').click()">
+                        <span id="txtAway">📷 Logo</span> <img id="imgAway">
+                    </div>
+                    <input type="file" id="fileAway" style="display:none" accept="image/*" onchange="loadLogo(this, 'imgAway', 'txtAway')">
+                </div>
+            </div>
+
+            <div class="section no-print">
+                <h3>1. Dados do Evento</h3>
+                <div class="form-grid">
+                    <div class="form-group" style="grid-column: span 2;">
+                        <label>Confronto (Mandante X Adversário)</label>
+                        <div style="display: flex; align-items: center; gap: 10px;">
+                            <input type="text" id="evtHome" placeholder="Mandante" style="flex: 1;">
+                            <span style="font-weight: bold; color: #555;">X</span>
+                            <input type="text" id="evtAway" placeholder="Adversário" style="flex: 1;">
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label>Código do evento</label>
+                        <input type="text" id="evtCode" placeholder="Ex: EVT-1234">
+                    </div>
+                    <div class="form-group">
+                        <label>Local</label>
+                        <input type="text" id="evtLocation" placeholder="Ex: Estádio Principal">
+                    </div>
+                    <div class="form-group">
+                        <label>Data</label>
+                        <input type="date" id="evtDate">
+                    </div>
+                    <div class="form-group">
+                        <label>Hora</label>
+                        <input type="time" id="evtTime">
+                    </div>
+                </div>
+            </div>
+
+            <div class="section no-print" id="configSection">
+                <h3>2. Configuração e Importação</h3>
+                <div class="admin-only" style="background: #fff8e1; padding: 15px; border: 1px dashed #f1c40f; border-radius: 5px; margin-bottom: 20px;">
+                    <strong style="color: #d35400;">🚀 Importação Automática (Planilha XLS, XLSX ou CSV)</strong>
+                    <button class="btn-purple" onclick="document.getElementById('csvInput').click()">📂 Escolher Arquivo e Importar</button>
+                    <input type="file" id="csvInput" style="display:none" accept=".csv, .xls, .xlsx" onchange="processImport(this)">
+                </div>
+                <div class="admin-only" style="margin-top: 20px; border-top: 1px solid #ddd; padding-top: 15px; margin-bottom: 15px;">
+                    <strong>Adicionar Manualmente:</strong><br><br>
+                    <input type="text" id="manualGateName" placeholder="Nome do Portão" style="width: 40%">
+                    <button class="btn-blue" onclick="addGateManual()">Criar Portão</button>
+                </div>
+                <div id="gatesList"></div>
+            </div>
+
+            <div id="testingArea" class="no-print" style="display:none;">
+                <hr>
+                <h2>4. Execução de Testes</h2>
+                <div id="currentTestHeader"></div>
+                <div id="techInfoArea" class="tech-info-box" style="display:none;"></div>
+
+                <table id="testTable">
+                    <thead>
+                        <tr>
+                            <th style="width: 30%">🔄 Item de Teste</th>
+                            <th style="width: 25%">Status</th>
+                            <th style="width: 25%">Peça de Reposição</th>
+                            <th style="width: 20%">Observação</th>
+                            <th style="width: 5%" class="admin-only">Ação</th>
+                        </tr>
+                    </thead>
+                    <tbody id="testTableBody"></tbody>
+                </table>
+                <br>
+                <button class="btn-blue admin-only" onclick="syncAddTest()">+ Novo Item (Em todas as catracas)</button>
+            </div>
+
+            <div class="section no-print">
+                <h3>5. Considerações Finais / Registro de Ocorrências</h3>
+                <div class="form-group" style="margin-top: 10px;">
+                    <div id="remarksList" style="background: #f8f9fa; border: 1px solid #ddd; padding: 10px; border-radius: 4px; min-height: 80px; max-height: 250px; overflow-y: auto; margin-bottom: 10px;">
+                        </div>
+                    <div style="display: flex; gap: 10px; align-items: flex-start;">
+                        <textarea id="newRemarkText" rows="2" placeholder="Digite uma nova observação ou ocorrência aqui..." style="flex: 1; resize: vertical;"></textarea>
+                        <button class="btn-blue" style="height: 100%; padding: 12px 20px;" onclick="addRemark()">📤 Enviar</button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="dashboard no-print">
+                <div class="stat-box"><div>Total Itens</div><div class="stat-number" id="totalTests">0</div></div>
+                <div class="stat-box"><div style="color: #4cd137;">OK</div><div class="stat-number" id="totalOk">0</div></div>
+                <div class="stat-box"><div style="color: #ffc107;">Manutenção</div><div class="stat-number" id="totalMaint">0</div></div>
+                <div class="stat-box"><div style="color: #e84118;">Defeito</div><div class="stat-number" id="totalFail">0</div></div>
+                <div class="stat-box"><div>% OK</div><div class="stat-number" id="percentOk">0%</div></div>
+            </div>
+
+            <button class="btn-finalize no-print admin-only" onclick="finalizeAndSave()">✅ Finalizar e Salvar Evento</button>
+
+            <div id="finalReportArea">
+                <h2 style="text-align: center; margin-bottom: 5px;">Relatório de Validação - Match Day</h2>
+                
+                <div class="event-info-box">
+                    <table style="width: 100%; border: none; margin: 0;">
+                        <tr style="border: none;">
+                            <td style="border: none; padding: 5px;"><strong>Jogo:</strong> <span id="repMatch"></span></td>
+                            <td style="border: none; padding: 5px;"><strong>Código:</strong> <span id="repCode"></span></td>
+                        </tr>
+                        <tr style="border: none;">
+                            <td style="border: none; padding: 5px;"><strong>Local:</strong> <span id="repLocation"></span></td>
+                            <td style="border: none; padding: 5px;"><strong>Data/Hora:</strong> <span id="repDateTime"></span></td>
+                        </tr>
+                    </table>
+                </div>
+
+                <h3>📋 Detalhamento de Status e Custos</h3>
+                <table border="1" style="width:100%; border-collapse: collapse; font-size: 14px;">
+                    <thead style="background:#eee;">
+                        <tr>
+                            <th>Portão</th>
+                            <th>Catraca</th>
+                            <th>Teste</th>
+                            <th>Status</th>
+                            <th>Peça Substituída</th>
+                            <th>Custo Unitário</th>
+                            <th>Ajustado Por</th>
+                            <th>Obs</th>
+                        </tr>
+                    </thead>
+                    <tbody id="reportTableBody"></tbody>
+                </table>
+                <div style="margin-top: 15px; text-align: right; font-size: 16px; font-weight: bold; color: #2c3e50;">
+                    Custo Total Operacional de Reposição: <span id="reportTotalCost" style="color: #dc3545;">R$ 0,00</span>
+                </div>
+                
+                <div style="margin-top: 40px; border-top: 2px solid #ddd; padding-top: 20px;">
+                    <h4>📝 Trilha de Considerações Finais:</h4>
+                    <div id="repRemarksArea" style="font-size: 14px; color: #333; background: #fdfdfd; padding: 10px; border: 1px dashed #ccc;">
+                        </div>
+                </div>
+                <button class="btn-blue no-print admin-only" style="margin-top: 40px; width: 100%; padding: 15px;" onclick="closeReport()">⬅️ Voltar ao Sistema</button>
+            </div>
+        </div>
+
+        <div id="tabInventory" style="display: none;" class="no-print">
+            <h2>📦 Painel de Controle de Estoque e Insumos</h2>
+            <div class="section">
+                <table id="inventoryTable">
+                    <thead><tr><th>Nome da Peça</th><th>Qtd Atual</th><th>Mínimo Ideal</th><th>Valor Unitário</th><th>Status</th></tr></thead>
+                    <tbody id="inventoryTableBody"></tbody>
+                </table>
+            </div>
+            <div class="section">
+                <h3>2. Cadastrar / Atualizar Peça</h3>
+                <div style="display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 10px;">
+                    <input type="text" id="partName" placeholder="Nome (Ex: Placa)" style="flex: 2; min-width: 200px;">
+                    <input type="number" id="partQty" placeholder="Qtd Atual" style="flex: 1; min-width: 80px;">
+                    <input type="number" id="partIdeal" placeholder="Ideal" style="flex: 1; min-width: 80px;">
+                    <input type="number" id="partPrice" step="0.01" placeholder="R$ Unitário" style="flex: 1; min-width: 100px;">
+                </div>
+                <button class="btn-add" style="width: 100%; padding: 10px;" onclick="addOrUpdateStock()">💾 Salvar Peça</button>
+            </div>
+        </div>
+
+        <div id="tabLogs" style="display: none;" class="no-print">
+            <h2>📜 Histórico Real-Time de Logs e Auditoria</h2>
+            <div class="section" style="max-height: 500px; overflow-y: auto;">
+                <table id="logsTable">
+                    <thead style="position: sticky; top: 0; background: #eee;">
+                        <tr><th>Timestamp</th><th>Usuário</th><th>Ação Executada</th><th>Localização / Alvo</th></tr>
+                    </thead>
+                    <tbody id="logsTableBody"></tbody>
+                </table>
+            </div>
+        </div>
+
+        <div id="tabUsers" style="display: none;" class="no-print">
+            <h2>👥 Gerenciamento de Usuários (Acesso Restrito)</h2>
+            <div class="section">
+                <h3>Usuários Cadastrados</h3>
+                <table id="usersTable">
+                    <thead><tr><th>Usuário (Login)</th><th>Nível de Acesso</th><th>Ação</th></tr></thead>
+                    <tbody id="usersTableBody"></tbody>
+                </table>
+            </div>
+            <div class="section">
+                <h3>Criar Novo Usuário</h3>
+                <div class="form-grid">
+                    <div class="form-group">
+                        <label>Nome de Usuário (Login)</label>
+                        <input type="text" id="newUsername" placeholder="Ex: joao.silva">
+                    </div>
+                    <div class="form-group">
+                        <label>Senha de Acesso</label>
+                        <input type="password" id="newPassword" placeholder="******">
+                    </div>
+                    <div class="form-group" style="grid-column: span 2;">
+                        <label>Nível de Permissão</label>
+                        <select id="newRole">
+                            <option value="admin">Administrador (Pode editar estrutura, estoque e ver logs)</option>
+                            <option value="tecnico">Técnico (Apenas validação de testes e observações)</option>
+                        </select>
+                    </div>
+                </div>
+                <button class="btn-add" style="width: 100%; padding: 10px; margin-top: 10px;" onclick="createUser()">Criar Usuário</button>
+            </div>
+        </div>
+
+    </div>
+</div>
+
+<script>
+    let currentUser = null;
+    let currentUserRole = null;
+    let usersDB = [];
+    
+    // Variável para evitar duplicação no histórico
+    let currentMatchId = null; 
+
+    let systemData = { gates: [], inventory: [], logs: [], remarks: [] };
+    const defaultTests = ["Leitura de Ingresso", "Giro do Braço", "Display de Mensagem", "Conexão de Rede"];
+    let currentTurnstileRef = null;
+    let currentGateRefName = "";
+
+    window.onload = function() {
+        document.getElementById('loginOverlay').style.display = 'flex';
+        initUsers();
+        checkDataStructures();
+    };
+
+    function initUsers() {
+        try {
+            const stored = localStorage.getItem('catraca_users');
+            if (stored) { usersDB = JSON.parse(stored); } 
+            else {
+                usersDB = [
+                    { username: 'mariane', pass: '14471416', role: 'master' },
+                    { username: 'admin', pass: '123', role: 'admin' },
+                    { username: 'tecnico', pass: '123', role: 'tecnico' }
+                ]; localStorage.setItem('catraca_users', JSON.stringify(usersDB));
+            }
+        } catch(e) { console.error(e); }
+    }
+
+    function saveUsers() { localStorage.setItem('catraca_users', JSON.stringify(usersDB)); }
+
+    function handleLogin() {
+        const u = document.getElementById('loginUser').value.trim().toLowerCase();
+        const p = document.getElementById('loginPass').value;
+        const userAccount = usersDB.find(usr => usr.username.toLowerCase() === u && usr.pass === p);
+
+        if(userAccount) {
+            currentUser = userAccount.username; currentUserRole = userAccount.role;
+            document.getElementById('loginOverlay').style.display = 'none';
+            
+            let color = '#ffc107'; if(currentUserRole === 'admin') color = '#4cd137'; if(currentUserRole === 'master') color = '#9b59b6';
+            document.getElementById('userBadge').innerText = `Logado como: ${currentUser.toUpperCase()} (${currentUserRole})`;
+            document.getElementById('userBadge').style.color = color;
+            
+            applyPermissions(); document.getElementById('dateDisplay').value = new Date().toLocaleDateString('pt-BR', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+            renderSidebar(); renderGates(); renderRemarks(); addLog("Login efetuado com sucesso", "Sistema Global");
+        } else { alert("Usuário ou senha incorretos!"); }
+    }
+
+    function handleLogout() {
+        addLog("Logout efetuado", "Sistema Global"); currentUser = null; currentUserRole = null;
+        document.getElementById('loginUser').value = ''; document.getElementById('loginPass').value = '';
+        document.getElementById('loginOverlay').style.display = 'flex'; switchTab('validation');
+    }
+
+    function applyPermissions() {
+        const adminEls = document.querySelectorAll('.admin-only'), masterEls = document.querySelectorAll('.master-only');
+        adminEls.forEach(el => { el.style.display = (currentUserRole === 'admin' || currentUserRole === 'master') ? (el.tagName === 'BUTTON' ? 'block' : (el.tagName === 'TABLE' || el.tagName === 'DIV' ? 'block' : 'inline-block')) : 'none'; });
+        masterEls.forEach(el => { el.style.display = (currentUserRole === 'master') ? (el.tagName === 'BUTTON' ? 'block' : (el.tagName === 'TABLE' || el.tagName === 'DIV' ? 'block' : 'inline-block')) : 'none'; });
+    }
+
+    function switchTab(tabName) {
+        checkDataStructures(); document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
+        document.getElementById('tabValidation').style.display = 'none'; document.getElementById('tabInventory').style.display = 'none'; document.getElementById('tabLogs').style.display = 'none'; document.getElementById('tabUsers').style.display = 'none';
+
+        if (tabName === 'validation') { document.getElementById('tabValidation').style.display = 'block'; document.getElementById('tabBtnValidation').classList.add('active'); } 
+        else if(tabName === 'inventory' && (currentUserRole === 'admin' || currentUserRole === 'master')) { document.getElementById('tabInventory').style.display = 'block'; document.getElementById('tabBtnInventory').classList.add('active'); renderInventoryTable(); } 
+        else if(tabName === 'logs' && (currentUserRole === 'admin' || currentUserRole === 'master')) { document.getElementById('tabLogs').style.display = 'block'; document.getElementById('tabBtnLogs').classList.add('active'); renderLogsTable(); } 
+        else if(tabName === 'users' && currentUserRole === 'master') { document.getElementById('tabUsers').style.display = 'block'; document.getElementById('tabBtnUsers').classList.add('active'); renderUserTable(); }
+    }
+
+    // CONSIDERAÇÕES / COMENTÁRIOS DE FEED
+    function addRemark() {
+        const text = document.getElementById('newRemarkText').value.trim();
+        if (!text) return alert("Digite algo para adicionar às considerações.");
+        const timestamp = new Date().toLocaleString('pt-BR');
+        systemData.remarks.push({ text: text, user: currentUser, role: currentUserRole, timestamp: timestamp });
+        document.getElementById('newRemarkText').value = '';
+        addLog("Adicionou nova consideração", "Relatório");
+        renderRemarks();
+    }
+
+    function renderRemarks() {
+        const container = document.getElementById('remarksList'); if(!container) return; container.innerHTML = '';
+        if(!systemData.remarks || systemData.remarks.length === 0) { container.innerHTML = '<span style="color:#999; font-size:13px; font-style:italic;">Nenhuma ocorrência registrada neste evento.</span>'; return; }
+        systemData.remarks.forEach(r => {
+            const div = document.createElement('div'); div.style.cssText = "margin-bottom: 8px; padding-bottom: 8px; border-bottom: 1px solid #eee; font-size: 14px;";
+            div.innerHTML = `<strong style="color:#2c3e50;">${r.user.toUpperCase()}</strong> <span style="color:#777; font-size:11px;">(${r.timestamp})</span><br><span style="color:#333;">${r.text}</span>`;
+            container.appendChild(div);
+        });
+        container.scrollTop = container.scrollHeight;
+    }
+
+    // USUÁRIOS
+    function renderUserTable() {
+        const tb = document.getElementById('usersTableBody'); tb.innerHTML = '';
+        usersDB.forEach(u => {
+            const row = document.createElement('tr'); let actionBtn = u.role === 'master' ? '<span style="color:#999; font-size:12px;">Imutável</span>' : `<button class="btn-del" onclick="deleteUser('${u.username}')">Excluir</button>`;
+            row.innerHTML = `<td><strong>${u.username}</strong></td><td style="text-transform: capitalize;">${u.role}</td><td>${actionBtn}</td>`; tb.appendChild(row);
+        });
+    }
+
+    function createUser() {
+        const u = document.getElementById('newUsername').value.trim(), p = document.getElementById('newPassword').value, r = document.getElementById('newRole').value;
+        if(!u || !p) return alert("Preencha usuário e senha.");
+        if(usersDB.find(x => x.username.toLowerCase() === u.toLowerCase())) return alert("Usuário já existe!");
+        usersDB.push({ username: u, pass: p, role: r }); saveUsers();
+        document.getElementById('newUsername').value = ''; document.getElementById('newPassword').value = ''; renderUserTable(); alert("Usuário criado com sucesso!");
+    }
+
+    function deleteUser(username) {
+        if(!confirm(`Deseja excluir o usuário ${username}?`)) return;
+        usersDB = usersDB.filter(u => u.username !== username); saveUsers(); renderUserTable();
+    }
+
+    // REPLICAR EVENTO
+    function duplicateMatch() {
+        if(currentUserRole === 'tecnico') return;
+        if(systemData.gates.length === 0) return alert("Não há estrutura carregada para replicar.");
+        if(!confirm("Deseja criar um NOVO jogo copiando esta estrutura? (Status e observações serão zerados)")) return;
+        let clonedGates = JSON.parse(JSON.stringify(systemData.gates));
+        clonedGates.forEach(g => { g.turnstiles.forEach(t => { t.tests.forEach(test => { test.status = null; test.obs = ""; test.replacedPart = ""; test.adjustedBy = "-"; }); }); });
+        
+        systemData.gates = clonedGates; systemData.logs = []; systemData.remarks = [];
+        currentMatchId = null; // A Cópia força a ser um novo ID quando for salvo
+        
+        document.getElementById('evtDate').value = ""; document.getElementById('evtTime').value = ""; document.getElementById('sysTitle').value = "Cópia - " + document.getElementById('sysTitle').value;
+        addLog("Estrutura replicada a partir de um jogo anterior", "Sistema"); renderGates(); renderRemarks();
+        if(currentTurnstileRef) { document.getElementById('testingArea').style.display='none'; } calculateStats();
+        alert("Estrutura replicada! Preencha a nova data e clique em 'Salvar Jogo' para oficializar este novo evento no histórico.");
+    }
+
+    // LÓGICA DE SALVAR E FINALIZAR EVENTO SEM DUPLICAR
+    function internalSaveMatch() {
+        try {
+            const h = getH(); 
+            const evtData = { home: document.getElementById('evtHome').value, away: document.getElementById('evtAway').value, code: document.getElementById('evtCode').value, location: document.getElementById('evtLocation').value, date: document.getElementById('evtDate').value, time: document.getElementById('evtTime').value };
+            
+            const matchDataToSave = { 
+                evtData: evtData, 
+                date: new Date().toLocaleString(), 
+                displayDate: document.getElementById('dateDisplay').value, 
+                data: systemData, 
+                title: document.getElementById('sysTitle').value, 
+                logos: { home: document.getElementById('imgHome').style.display==='block' ? document.getElementById('imgHome').src : '', away: document.getElementById('imgAway').style.display==='block' ? document.getElementById('imgAway').src : '' } 
+            };
+
+            if (currentMatchId) {
+                // Atualiza o existente
+                const idx = h.findIndex(x => x.id === currentMatchId);
+                if (idx !== -1) {
+                    matchDataToSave.id = currentMatchId;
+                    h[idx] = matchDataToSave;
+                } else {
+                    currentMatchId = Date.now();
+                    matchDataToSave.id = currentMatchId;
+                    h.unshift(matchDataToSave);
+                }
+            } else {
+                // Cria um novo registro
+                currentMatchId = Date.now();
+                matchDataToSave.id = currentMatchId;
+                h.unshift(matchDataToSave);
+            }
+
+            localStorage.setItem('catraca_history', JSON.stringify(h)); 
+            addLog("Salvou o estado atual do jogo no histórico", "Histórico"); 
+            renderSidebar(); 
+            return true;
+        } catch(e) { alert("Erro ao salvar! Limite de memória atingido."); return false; }
+    }
+
+    function saveCurrentMatchSidebar() {
+        if(currentUserRole === 'tecnico') return alert("Apenas Administradores podem salvar jogos no histórico principal.");
+        if(internalSaveMatch()) alert("Informações salvas e atualizadas no histórico com sucesso!");
+    }
+
+    function finalizeAndSave() {
+        if(currentUserRole === 'tecnico') return; // Bloqueio extra de segurança
+        if(internalSaveMatch()) {
+            if(confirm("✅ Evento atualizado e salvo com sucesso no sistema!\n\nDeseja gerar o Relatório Final em PDF agora?")) {
+                generateReport();
+            }
+        }
+    }
+
+    function generateReport() {
+        if(currentUserRole === 'tecnico') return; 
+        try {
+            const tb = document.getElementById('reportTableBody'); tb.innerHTML = ''; let has=false; let totalFinancialCost = 0;
+            systemData.gates.forEach(g => g.turnstiles.forEach(u => u.tests.forEach(e => {
+                if(e.status) { 
+                    has=true; const r=document.createElement('tr'); if(e.status==='DEFEITO') r.className='report-row-fail'; else if(e.status==='MANUTENÇÃO') r.className='report-row-warn';
+                    let partCostDisplay = "-"; if (e.replacedPart) { const item = systemData.inventory.find(p => p.name === e.replacedPart); if (item) { partCostDisplay = `R$ ${item.price.toFixed(2)}`; totalFinancialCost += item.price; } }
+                    const tecnicoInfo = e.adjustedBy ? e.adjustedBy.toUpperCase() : '-';
+                    r.innerHTML=`<td>${g.name}</td><td>${u.name}</td><td>${e.name}</td><td>${e.status}</td><td>${e.replacedPart || '-'}</td><td>${partCostDisplay}</td><td style="font-weight:bold; color:#2c3e50;">${tecnicoInfo}</td><td>${e.obs||'-'}</td>`; tb.appendChild(r); 
+                }
+            })));
+
+            if(!has) return alert("Atenção: Nenhum teste de catraca foi realizado neste evento para ser exportado."); 
+            
+            document.getElementById('reportTotalCost').innerText = `R$ ${totalFinancialCost.toFixed(2)}`;
+            const home = document.getElementById('evtHome').value || '?', away = document.getElementById('evtAway').value || '?'; document.getElementById('repMatch').innerText = (home === '?' && away === '?') ? 'Não informado' : `${home} x ${away}`;
+            document.getElementById('repCode').innerText = document.getElementById('evtCode').value || 'Não informado'; document.getElementById('repLocation').innerText = document.getElementById('evtLocation').value || 'Não informado';
+            const dt = document.getElementById('evtDate').value, hr = document.getElementById('evtTime').value; document.getElementById('repDateTime').innerText = (dt ? dt.split('-').reverse().join('/') : '--/--/----') + ' às ' + (hr || '--:--');
+            
+            // Renderiza o Chat de Considerações no Relatório
+            const repRemarksArea = document.getElementById('repRemarksArea'); repRemarksArea.innerHTML = '';
+            if(!systemData.remarks || systemData.remarks.length === 0) { 
+                repRemarksArea.innerHTML = '<p style="color:#777; font-style:italic;">Nenhuma consideração registrada no sistema para este evento.</p>'; 
+            } else { 
+                systemData.remarks.forEach(r => { 
+                    const div = document.createElement('div'); div.style.cssText = "margin-bottom: 12px; padding-bottom: 8px; border-bottom: 1px dashed #eee;"; 
+                    div.innerHTML = `<p style="margin:0 0 5px 0; color:#333;">"${r.text}"</p><p style="margin:0; font-size:12px; font-weight:bold; color:#2c3e50;">Enviado por: ${r.user.toUpperCase()} (${r.role}) em ${r.timestamp}</p>`; 
+                    repRemarksArea.appendChild(div); 
+                }); 
+            }
+
+            document.querySelectorAll('.section, .dashboard, .match-header, #testingArea, .btn-finalize').forEach(el => el.classList.add('no-print')); 
+            document.getElementById('finalReportArea').style.display = 'block'; 
+            
+            addLog("Gerou relatório consolidado em PDF/Impressão", "Relatório"); 
+            setTimeout(() => window.print(), 500);
+        } catch (error) { alert("Ocorreu um erro ao gerar o relatório."); }
+    }
+    
+    function closeReport() { document.getElementById('finalReportArea').style.display='none'; document.querySelectorAll('.section, .dashboard, .match-header, .btn-finalize').forEach(el => el.classList.remove('no-print')); if(currentTurnstileRef) document.getElementById('testingArea').style.display='block'; }
+
+    // DEMAIS FUNÇÕES GERAIS DO SISTEMA
+    function addLog(action, target) { if(!systemData.logs) systemData.logs = []; const timestamp = new Date().toLocaleString('pt-BR'); systemData.logs.unshift({ timestamp, user: currentUser, action, target }); }
+    function checkDataStructures() {
+        if (!systemData) systemData = { gates: [], inventory: [], logs: [], remarks: [] };
+        if (!systemData.gates) systemData.gates = []; if (!systemData.inventory) systemData.inventory = []; if (!systemData.logs) systemData.logs = []; if (!systemData.remarks) systemData.remarks = [];
+        systemData.gates.forEach(g => { if(!g.turnstiles) g.turnstiles = []; g.turnstiles.forEach(t => { if(!t.tests) t.tests = []; t.tests.forEach(test => { if(typeof test.replacedPart === 'undefined') test.replacedPart = ""; if(typeof test.adjustedBy === 'undefined') test.adjustedBy = "-"; }); }); });
+    }
+    function hardReset() { if(confirm("Apagar todo o cache de jogos? (Usuários mantidos)")) { localStorage.removeItem('catraca_history'); location.reload(); } }
+
+    function getTurnstileStatusDot(turnstile) {
+        if (!turnstile.tests || turnstile.tests.length === 0) return '<span class="status-dot dot-grey"></span>';
+        let hasFail = false, hasMaint = false, allOk = true, hasUntested = false;
+        turnstile.tests.forEach(test => { if (test.status === 'DEFEITO') hasFail = true; else if (test.status === 'MANUTENÇÃO') hasMaint = true; else if (test.status !== 'OK') { allOk = false; hasUntested = true; } });
+        if (hasFail) return '<span class="status-dot dot-red"></span>'; if (hasMaint) return '<span class="status-dot dot-yellow"></span>'; if (allOk && !hasUntested) return '<span class="status-dot dot-green"></span>'; return '<span class="status-dot dot-grey"></span>';
+    }
+
+    function syncAddTest() { if(currentUserRole === 'tecnico') return; try { const newTest = { name: "Novo Item", status: null, obs: "", replacedPart: "", adjustedBy: "-" }; systemData.gates.forEach(g => g.turnstiles.forEach(t => t.tests.push({ ...newTest }))); addLog("Novo item global", "Todas Catracas"); renderTestTable(); renderGates(); } catch(e) {} }
+    function syncEditName(index, newName) { try { systemData.gates.forEach(g => g.turnstiles.forEach(t => { if(t.tests[index]) t.tests[index].name = newName; })); } catch(e){} }
+    function syncDeleteTest(index) { if(currentUserRole === 'tecnico') return; if(!confirm("Excluir item de TODAS as catracas?")) return; try { systemData.gates.forEach(g => { g.turnstiles.forEach(t => { if(t.tests[index]) { if (t.tests[index].replacedPart) returnPartToStock(t.tests[index].replacedPart); t.tests.splice(index, 1); } });}); addLog(`Excluiu item ${index}`, "Global"); renderTestTable(); renderGates(); } catch(e) {} }
+
+    function flagEntireGate(gateId, statusValue) {
+        try {
+            const gate = systemData.gates.find(g => g.id === gateId); if(!gate) return; if(!confirm(`Marcar portão "${gate.name}" como ${statusValue}?`)) return;
+            gate.turnstiles.forEach(t => { t.tests.forEach(test => { if (test.status !== statusValue && statusValue === 'OK' && test.replacedPart) { returnPartToStock(test.replacedPart); test.replacedPart = ""; } test.status = statusValue; test.adjustedBy = currentUser; }); });
+            addLog(`Marcou lote [${statusValue}]`, `Portão: ${gate.name}`); if (currentTurnstileRef) renderTestTable(); renderGates(); calculateStats();
+        } catch(e) {}
+    }
+
+    function deleteGate(gateId) { if(currentUserRole === 'tecnico') return; if(!confirm("⚠️ Excluir portão?")) return; try { const gate = systemData.gates.find(g => g.id === gateId); if(gate) { gate.turnstiles.forEach(t => t.tests.forEach(test => { if (test.replacedPart) returnPartToStock(test.replacedPart); })); addLog(`Removeu portão`, `Portão: ${gate.name}`); } systemData.gates = systemData.gates.filter(g => g.id !== gateId); document.getElementById('testingArea').style.display = 'none'; renderGates(); calculateStats(); } catch(e){} }
+    function deleteTurnstile(gateId, turnstileId) { if(currentUserRole === 'tecnico') return; if(!confirm("Excluir catraca?")) return; try { const gate = systemData.gates.find(g => g.id === gateId); if(gate) { const turnstile = gate.turnstiles.find(t => t.id === turnstileId); if(turnstile) { turnstile.tests.forEach(test => { if(test.replacedPart) returnPartToStock(test.replacedPart); }); addLog(`Removeu catraca`, `Portão: ${gate.name} > Catraca: ${turnstile.name}`); } gate.turnstiles = gate.turnstiles.filter(t => t.id !== turnstileId); if(currentTurnstileRef && currentTurnstileRef.id === turnstileId) document.getElementById('testingArea').style.display = 'none'; renderGates(); calculateStats(); } } catch(e){} }
+    function addGateManual() { if(currentUserRole === 'tecnico') return; const nameInput = document.getElementById('manualGateName'); if(!nameInput.value) return alert("Digite o nome."); systemData.gates.push({ id: Date.now(), name: nameInput.value, turnstiles: [] }); addLog(`Criou portão manual`, `Portão: ${nameInput.value}`); nameInput.value = ''; renderGates(); }
+
+    function processImport(input) {
+        if (!input.files || !input.files[0]) return;
+        try {
+            const reader = new FileReader(); reader.onload = function(e) {
+                try {
+                    const data = new Uint8Array(e.target.result); const workbook = XLSX.read(data, { type: 'array' }); const rows = XLSX.utils.sheet_to_json(workbook.Sheets[workbook.SheetNames[0]], { header: 1 }); let count = 0;
+                    rows.forEach((row, index) => { if (index === 0 || !row || row.length < 2) return; const gateName = String(row[0] || '').trim(), tName = String(row[1] || '').trim(); if (gateName && tName) { let details = []; for (let i = 2; i < row.length; i++) if (row[i] !== undefined && row[i] !== null) details.push(String(row[i]).trim()); importTurnstile(gateName, tName, details.join(' | ')); count++; } });
+                    addLog(`Importou planilha (${count} unid)`, "Planilha"); renderGates(); calculateStats(); alert(`✅ Planilha processada! ${count} catracas.`);
+                } catch (err) { alert("Erro ao interpretar planilha."); }
+            }; reader.readAsArrayBuffer(input.files[0]);
+        } catch(e) {} input.value = '';
+    }
+
+    function importTurnstile(gateName, tName, detailsStr) { let gate = systemData.gates.find(g => g.name.toLowerCase() === gateName.toLowerCase()); if (!gate) { gate = { id: Date.now() + Math.random(), name: gateName, turnstiles: [] }; systemData.gates.push(gate); } if (!gate.turnstiles.find(t => t.name.toLowerCase() === tName.toLowerCase())) { let myTests = defaultTests.map(t => ({ name: t, status: null, obs: '', replacedPart: "", adjustedBy: "-" })); gate.turnstiles.push({ id: Date.now() + Math.random(), name: tName, techInfo: detailsStr, tests: myTests }); } }
+    function addTurnstile(gateId) { const name = prompt("Nome da Catraca:"); if(!name) return; const gate = systemData.gates.find(g => g.id === gateId); gate.turnstiles.push({ id: Date.now(), name: name, techInfo: "", tests: defaultTests.map(t => ({ name: t, status: null, obs: '', replacedPart: "", adjustedBy: "-" })) }); addLog(`Adicionou catraca`, `Portão: ${gate.name} > Catraca: ${name}`); renderGates(); }
+
+    function renderGates() {
+        try {
+            const container = document.getElementById('gatesList'); container.innerHTML = '';
+            systemData.gates.forEach(gate => {
+                let tHtml = ''; 
+                gate.turnstiles.forEach(t => {
+                    const dotHtml = getTurnstileStatusDot(t); const delBtnHtml = (currentUserRole === 'admin' || currentUserRole === 'master') ? `<button class="btn-t-del" onclick="deleteTurnstile(${gate.id}, ${t.id})">x</button>` : '';
+                    tHtml += `<span class="turnstile-wrapper"><button class="btn-t-test" onclick="openTests(${gate.id},${t.id},'${gate.name}')">${dotHtml} ${t.name}</button>${delBtnHtml}</span>`;
+                });
+                
+                // Botões de lote estão liberados para os Técnicos preencherem rapidamente, e Apagar está bloqueado
+                const bulkActionsHtml = `<div class="gate-bulk-actions"><span>Lote:</span><button class="btn-ok" style="padding: 3px 8px; font-size:11px;" onclick="flagEntireGate(${gate.id}, 'OK')">OK</button><button class="btn-warn" style="padding: 3px 8px; font-size:11px;" onclick="flagEntireGate(${gate.id}, 'MANUTENÇÃO')">Manutenção</button><button class="btn-fail" style="padding: 3px 8px; font-size:11px;" onclick="flagEntireGate(${gate.id}, 'DEFEITO')">Defeito</button></div>`;
+                const deleteGateHtml = (currentUserRole === 'admin' || currentUserRole === 'master') ? `<button class="btn-trash" onclick="deleteGate(${gate.id})">🗑️ Apagar Portão</button>` : '';
+                
+                const addCatracaBtn = (currentUserRole === 'admin' || currentUserRole === 'master') ? `<button class="btn-add" style="font-size:10px; margin-bottom:10px;" onclick="addTurnstile(${gate.id})">+ Catraca</button><br>` : '';
+                const div = document.createElement('div'); div.style.cssText = "margin:15px 0;padding:15px;background:#eee;border-radius:5px;border: 1px solid #ccc;";
+                div.innerHTML = `<div class="gate-header"><div><strong style="font-size:18px;">Portão: ${gate.name}</strong></div>${bulkActionsHtml}${deleteGateHtml}</div>${addCatracaBtn}${tHtml}`; container.appendChild(div);
+            }); applyPermissions();
+        } catch(e) {}
+    }
+
+    function openTests(gId, tId, gName) {
+        document.getElementById('testingArea').style.display = 'block'; const g = systemData.gates.find(x => x.id === gId); currentTurnstileRef = g.turnstiles.find(x => x.id === tId); currentGateRefName = gName;
+        document.getElementById('currentTestHeader').innerHTML = `<h3>Testando: ${g.name} > ${currentTurnstileRef.name}</h3>`; const infoArea = document.getElementById('techInfoArea'); if (currentTurnstileRef.techInfo) { infoArea.innerText = `📋 Dados: ${currentTurnstileRef.techInfo}`; infoArea.style.display = 'block'; } else { infoArea.style.display = 'none'; } renderTestTable();
+    }
+
+    function renderTestTable() {
+        checkDataStructures();
+        try {
+            const tb = document.getElementById('testTableBody'); tb.innerHTML = '';
+            currentTurnstileRef.tests.forEach((t, i) => {
+                const row = document.createElement('tr'); let stockOptions = `<option value="">-- Nenhuma --</option>`; systemData.inventory.forEach(p => { stockOptions += `<option value="${p.name}" ${t.replacedPart === p.name ? 'selected' : ''}>${p.name} (R$ ${p.price.toFixed(2)})</option>`; });
+                const isInputDisabled = (currentUserRole === 'admin' || currentUserRole === 'master') ? '' : 'disabled'; const actionCellHtml = (currentUserRole === 'admin' || currentUserRole === 'master') ? `<td><button class="btn-del" onclick="syncDeleteTest(${i})">🗑️</button></td>` : '<td style="display:none;"></td>';
+                row.innerHTML = `<td><input type="text" class="synced-input" value="${t.name}" onchange="syncEditName(${i}, this.value)" style="width:95%" ${isInputDisabled}></td><td><button class="${t.status==='OK'?'status-btn btn-ok active':'status-btn btn-ok'}" onclick="setRes(${i},'OK')">OK</button><button class="${t.status==='MANUTENÇÃO'?'status-btn btn-warn active':'status-btn btn-warn'}" onclick="setRes(${i},'MANUTENÇÃO')">MANUT.</button><button class="${t.status==='DEFEITO'?'status-btn btn-fail active':'status-btn btn-fail'}" onclick="setRes(${i},'DEFEITO')">DEF.</button></td><td><select style="width:100%;" onchange="handlePartChange(${i}, this.value)">${stockOptions}</select></td><td><input type="text" value="${t.obs||''}" placeholder="Obs" onchange="updateObs(${i}, this.value)" style="width:100%"></td>${actionCellHtml}`; tb.appendChild(row);
+            }); calculateStats(); applyPermissions();
+        } catch(e) {}
+    }
+
+    function setRes(i, s) { currentTurnstileRef.tests[i].status = s; currentTurnstileRef.tests[i].adjustedBy = currentUser; addLog(`Alterou [${currentTurnstileRef.tests[i].name}] para [${s}]`, `Portão: ${currentGateRefName} > Catraca: ${currentTurnstileRef.name}`); renderTestTable(); renderGates(); }
+    function updateObs(i, val) { currentTurnstileRef.tests[i].obs = val; currentTurnstileRef.tests[i].adjustedBy = currentUser; addLog(`Add obs no item [${currentTurnstileRef.tests[i].name}]`, `Portão: ${currentGateRefName} > Catraca: ${currentTurnstileRef.name}`); }
+
+    function handlePartChange(testIndex, partName) {
+        const test = currentTurnstileRef.tests[testIndex]; const oldPart = test.replacedPart;
+        if (oldPart && oldPart !== partName) returnPartToStock(oldPart);
+        if (partName) {
+            const stockItem = systemData.inventory.find(p => p.name === partName);
+            if (stockItem) { stockItem.qty -= 1; test.replacedPart = partName; test.adjustedBy = currentUser; addLog(`Substituiu peça por [${partName}]`, `Portão: ${currentGateRefName} > Catraca: ${currentTurnstileRef.name}`); if (stockItem.qty < stockItem.ideal) alert(`⚠️ ALERTA DE ESTOQUE BAIXO!\nPeça: "${stockItem.name}" | Restam apenas: ${stockItem.qty}`); }
+        } else { test.replacedPart = ""; addLog(`Removeu peça alocada do item [${test.name}]`, `Portão: ${currentGateRefName} > Catraca: ${currentTurnstileRef.name}`); } renderTestTable();
+    }
+    function returnPartToStock(partName) { const stockItem = systemData.inventory.find(p => p.name === partName); if (stockItem) stockItem.qty += 1; }
+
+    function calculateStats() {
+        try {
+            let t=0, ok=0, m=0, f=0; systemData.gates.forEach(g => g.turnstiles.forEach(u => u.tests.forEach(e => { if(e.status){ t++; if(e.status==='OK') ok++; else if(e.status==='MANUTENÇÃO') m++; else f++; } })));
+            document.getElementById('totalTests').innerText = t; document.getElementById('totalOk').innerText = ok; document.getElementById('totalMaint').innerText = m; document.getElementById('totalFail').innerText = f;
+            const p = t===0 ? 0 : (ok/t)*100; document.getElementById('percentOk').innerText = p.toFixed(1)+"%"; document.getElementById('percentOk').style.color = p < 90 ? 'orange' : '#4cd137';
+        } catch(e){}
+    }
+
+    function renderInventoryTable() {
+        try {
+            const tb = document.getElementById('inventoryTableBody'); tb.innerHTML = '';
+            systemData.inventory.forEach(p => { const row = document.createElement('tr'); const alertTriggered = p.qty < p.ideal; row.innerHTML = `<td><strong>${p.name}</strong></td><td style="font-weight: bold; color: ${alertTriggered ? '#dc3545':'#2c3e50'};">${p.qty}</td><td>${p.ideal}</td><td>R$ ${p.price.toFixed(2)}</td><td>${alertTriggered ? '<span class="badge-alert">⚠️ BAIXO</span>' : '<span class="badge-normal">✅ Ok</span>'}</td>`; tb.appendChild(row); });
+        } catch(e){}
+    }
+
+    function addOrUpdateStock() {
+        const name = document.getElementById('partName').value.trim(), qty = parseInt(document.getElementById('partQty').value), ideal = parseInt(document.getElementById('partIdeal').value), price = parseFloat(document.getElementById('partPrice').value);
+        if (!name || isNaN(qty) || isNaN(ideal) || isNaN(price)) return alert("Preencha todos os campos validamente.");
+        const existingItem = systemData.inventory.find(p => p.name.toLowerCase() === name.toLowerCase()); if (existingItem) { existingItem.qty = qty; existingItem.ideal = ideal; existingItem.price = price; alert("Estoque atualizado!"); } else { systemData.inventory.push({ name, qty, ideal, price }); alert("Nova peça cadastrada!"); }
+        addLog(`Atualizou estoque [${name}]`, "Estoque"); document.getElementById('partName').value = ''; document.getElementById('partQty').value = ''; document.getElementById('partIdeal').value = ''; document.getElementById('partPrice').value = ''; renderInventoryTable();
+    }
+
+    function renderLogsTable() {
+        try {
+            const tb = document.getElementById('logsTableBody'); tb.innerHTML = ''; if(!systemData.logs) systemData.logs = [];
+            systemData.logs.forEach(log => { const row = document.createElement('tr'); row.innerHTML = `<td style="color:#7f8c8d; font-family:monospace; font-size:12px;">${log.timestamp}</td><td><span class="badge-normal" style="background:#2c3e50;">${log.user.toUpperCase()}</span></td><td style="font-size:13px; font-weight:500;">${log.action}</td><td style="color:#2980b9; font-size:13px;">${log.target}</td>`; tb.appendChild(row); });
+        } catch(e){}
+    }
+
+    function loadLogo(input, imgId, txtId) {
+        if (input.files && input.files[0]) { if (input.files[0].size > 300 * 1024) return alert("A imagem não pode passar de 300kb!"); var reader = new FileReader(); reader.onload = function(e) { document.getElementById(imgId).src = e.target.result; document.getElementById(imgId).style.display = 'block'; document.getElementById(txtId).style.display = 'none'; }; reader.readAsDataURL(input.files[0]); }
+    }
+    
+    function getH() { try { return JSON.parse(localStorage.getItem('catraca_history')||'[]'); } catch { return []; } }
+    
+    // EXCLUIR EVENTO DO HISTÓRICO (APENAS MASTER)
+    function deleteMatchHistory(id, event) {
+        event.stopPropagation(); // Evita que clique na lixeira carregue o jogo
+        if(currentUserRole !== 'master') return;
+        if(!confirm("⚠️ Tem certeza que deseja APAGAR este evento do histórico? Isso não pode ser desfeito.")) return;
+        
+        let h = getH();
+        h = h.filter(x => x.id !== id);
+        localStorage.setItem('catraca_history', JSON.stringify(h));
+        
+        if(currentMatchId === id) { currentMatchId = null; }
+        renderSidebar();
+    }
+
+    function loadMatch(id) {
+        if(!confirm("Substituir os dados da tela atual pelos deste histórico?")) return;
+        try {
+            const m = getH().find(x => x.id === id);
+            if(m) {
+                currentMatchId = m.id; // Define o ID para evitar duplicar ao salvar
+                systemData = m.data; checkDataStructures(); 
+                if(m.evtData) { document.getElementById('evtHome').value = m.evtData.home || ''; document.getElementById('evtAway').value = m.evtData.away || ''; document.getElementById('evtCode').value = m.evtData.code || ''; document.getElementById('evtLocation').value = m.evtData.location || ''; document.getElementById('evtDate').value = m.evtData.date || ''; document.getElementById('evtTime').value = m.evtData.time || ''; }
+                document.getElementById('sysTitle').value = m.title || "🛠️ Sistema de Validação"; document.getElementById('dateDisplay').value = m.displayDate || m.date;
+                const iH = document.getElementById('imgHome'), tH = document.getElementById('txtHome'); if(m.logos && m.logos.home) { iH.src=m.logos.home; iH.style.display='block'; tH.style.display='none'; } else { iH.style.display='none'; tH.style.display='flex'; }
+                const iA = document.getElementById('imgAway'), tA = document.getElementById('txtAway'); if(m.logos && m.logos.away) { iA.src=m.logos.away; iA.style.display='block'; tA.style.display='none'; } else { iA.style.display='none'; tA.style.display='flex'; }
+                addLog(`Carregou dados históricos restaurados`, "Histórico"); renderGates(); renderRemarks(); document.getElementById('testingArea').style.display='none'; closeReport(); calculateStats();
+            }
+        } catch(e) {}
+    }
+    
+    function resetSystem() { 
+        if(currentUserRole === 'tecnico') return; 
+        if(confirm("Começar um jogo limpo do zero?")) {
+            currentMatchId = null; 
+            location.reload(); 
+        }
+    }
+    
+    function renderSidebar() {
+        try {
+            const l = document.getElementById('historyList'); if(!l) return; l.innerHTML = '';
+            getH().forEach(m => {
+                const li = document.createElement('li'); li.className='sidebar-item'; 
+                
+                let titleStr = m.eventName || 'Sem Nome'; 
+                if (m.evtData && (m.evtData.home || m.evtData.away)) { titleStr = `${m.evtData.home || '?'} x ${m.evtData.away || '?'}`; }
+                
+                let delBtn = '';
+                if(currentUserRole === 'master') {
+                    delBtn = `<button style="background:none; border:none; color:#e74c3c; cursor:pointer; font-size:16px; padding:0 5px;" onclick="deleteMatchHistory(${m.id}, event)" title="Excluir do Histórico">🗑️</button>`;
+                }
+
+                li.innerHTML = `
+                    <div style="flex:1;" onclick="loadMatch(${m.id})">
+                        <strong style="color: #61dafb;">${titleStr}</strong><br>
+                        <small style="color: #aaa;">${m.displayDate||m.date}</small>
+                    </div>
+                    ${delBtn}
+                `; 
+                l.appendChild(li);
+            });
+        } catch(e) {}
+    }
+</script>
+</body>
+</html>

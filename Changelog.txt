@@ -1,0 +1,84 @@
+HISTÓRICO DE VERSÕES - SISTEMA DE VALIDAÇÃO DE ACESSO (MATCH DAY)
+=================================================================
+
+v1.0 - Lançamento Inicial
+-------------------------
+- Estrutura base de dados: Evento -> Portão -> Catraca -> Testes.
+- Checklist padrão (Leitura, Giro, Display, Rede).
+- Funcionalidade de status (OK / FALHA) e campo de observação.
+- Dashboard com cálculo automático de percentuais.
+
+v2.0 - Identidade Visual
+-------------------------
+- Adição de área para inserir Logos dos clubes (Mandante x Visitante).
+- Título do sistema editável (input de texto).
+- Melhorias visuais no cabeçalho.
+
+v3.0 - Relatórios
+-------------------------
+- Botão "Gerar Relatório Oficial".
+- Formatação específica para impressão/PDF.
+- Ocultação de botões de edição na versão impressa.
+- Destaque visual (vermelho) para testes com status FALHA no relatório.
+
+v4.0 - Histórico e Persistência
+-------------------------
+- Criação do Menu Lateral (Sidebar).
+- Uso de LocalStorage para salvar jogos no navegador.
+- Botões "Salvar Jogo Atual" e "Novo Jogo".
+- Lista de histórico clicável para carregar jogos anteriores.
+
+v4.1 - Correção de Performance
+-------------------------
+- Implementação de trava de segurança no upload de imagens.
+- Limite de 300KB para logos para evitar travamento do LocalStorage.
+
+v5.0 - Ajuste de Metadados
+-------------------------
+- Campo de Data transformado em editável (permitindo datas retroativas ou futuras).
+- Salvamento da data personalizada no histórico.
+
+v6.0 - Importação em Lote (Básica)
+-------------------------
+- Leitura de arquivo CSV simples (Coluna 1: Portão, Coluna 2: Catraca).
+
+v7.0 - Importação Técnica
+-------------------------
+- Alteração da lógica de CSV para 5 colunas (Nome + 4 Infos Técnicas).
+- Definição do Portão via interface antes da importação.
+
+v7.1 - Correção de Bug
+-------------------------
+- Correção de conflito de IDs que impedia a criação manual de portões após a atualização da importação.
+
+v8.0 - Importação Automática
+-------------------------
+- CSV expandido para 6 colunas (Coluna 1 passa a ser o Nome do Portão).
+- Sistema cria portões automaticamente se não existirem no CSV.
+- Exibição das informações técnicas (IP, Modelo, etc.) no cabeçalho da área de teste.
+
+v9.0 - Gerenciamento de Exclusão
+-------------------------
+- Botão "Excluir Portão" (apaga portão e todas as catracas).
+- Botão "X" na catraca individual.
+- Confirmações de segurança (alerts) antes de apagar.
+
+v10.0 - Sincronização de Testes
+-------------------------
+- Itens de teste agora são globais.
+- Adicionar/Editar/Excluir um item de teste em uma catraca replica a ação para todas as outras do sistema.
+- Manutenção de Status e Obs individuais.
+
+v11.0 - Replicação de Eventos
+-------------------------
+- Botão "Replicar" (ícone de folha) no menu de histórico.
+- Permite clonar a estrutura (Portões/Catracas/Infos) de um jogo antigo para um novo.
+- Zera automaticamente todos os resultados e observações ao clonar.
+- Renomeia automaticamente para "Cópia de...".
+
+v12.0 - Redesign Visual (Black & Green)
+-------------------------
+- Novo layout com paleta de cores: Verde Claro, Branco e Preto.
+- Sidebar em preto profundo para maior contraste.
+- Botões estilizados e linhas de divisão mais marcadas.
+- Melhoria na tipografia para leitura em telas claras.
